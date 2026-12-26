@@ -2,7 +2,7 @@
 
 # StreamName
 
-**[Download StreamName.plugin.js](https://github.com/johnremover/discord-plugins/raw/refs/heads/main/StreamName.plugin.js)**
+**[Download StreamName.plugin.js](https://github.com/johnremover/custom-plugins/raw/refs/heads/main/StreamName.plugin.js)**
 
 ## Install
 

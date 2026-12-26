@@ -1,4 +1,4 @@
-# BetterDiscord custom plugins
+# Custom Plugins
 
 Select a plugin to download it and see how to use it.
 

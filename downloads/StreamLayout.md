@@ -2,7 +2,7 @@
 
 # StreamLayout
 
-**[Download StreamLayout.plugin.js](https://github.com/johnremover/discord-plugins/raw/refs/heads/main/StreamLayout.plugin.js)**
+**[Download StreamLayout.plugin.js](https://github.com/johnremover/custom-plugins/raw/refs/heads/main/StreamLayout.plugin.js)**
 
 ## Install
 

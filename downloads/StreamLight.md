@@ -2,7 +2,7 @@
 
 # StreamLight
 
-**[Download StreamLight.plugin.js](https://github.com/johnremover/discord-plugins/raw/refs/heads/main/StreamLight.plugin.js)**
+**[Download StreamLight.plugin.js](https://github.com/johnremover/custom-plugins/raw/refs/heads/main/StreamLight.plugin.js)**
 
 ## Install
 
