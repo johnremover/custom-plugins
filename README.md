@@ -1,4 +1,4 @@
-# BetterDiscord stream plugins
+# BetterDiscord custom plugins
 
 Select a plugin to download it and see how to use it.
 
