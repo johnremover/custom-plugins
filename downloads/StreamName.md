@@ -12,4 +12,4 @@
 
 ## Use StreamName
 
-The name appears automatically in the bottom-left corner of each screen share. When you watch several streams, each one has its own label. Discord server nicknames take priority over global display names.
+The name appears automatically in the bottom-right corner of each screen share. When you watch several streams, each one has its own label. Discord server nicknames take priority over global display names.

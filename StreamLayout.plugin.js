@@ -1,8 +1,8 @@
 /**
  * @name StreamLayout
  * @author mytho
- * @version 1.0.0
- * @description Alt-drag screen shares inside the call viewer. Press Alt+Shift+R to restore Discord's layout.
+ * @version 1.1.0
+ * @description Drag screen shares inside the call viewer. Press Alt+Shift+R to restore Discord's layout.
  */
 module.exports = class StreamLayout {
     start() {
@@ -14,6 +14,7 @@ module.exports = class StreamLayout {
                 translate: var(--stream-layout-x) var(--stream-layout-y) !important;
                 z-index: var(--stream-layout-order) !important;
             }
+            [data-stream-layout-fit] { scale: var(--stream-layout-scale) !important; transform-origin: top left !important }
             [data-stream-layout="relative"] { position: relative !important }
             [data-stream-layout-dragging], [data-stream-layout-dragging] * {
                 cursor: grabbing !important;
@@ -27,7 +28,7 @@ module.exports = class StreamLayout {
         on("pointermove", e => this.move(e));
         on("pointerup", e => {
             if (e.pointerId !== this.drag?.id) return;
-            this.move(e);
+            if (this.drag.started) this.move(e);
             this.finish();
         });
         for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -35,7 +36,8 @@ module.exports = class StreamLayout {
                 if (e.pointerId === this.drag?.id) this.finish();
             });
         }
-        on("blur", () => this.finish());
+        on("blur", e => { if (e.target === window) this.finish(); });
+        on("dragstart", e => { if (this.drag) e.preventDefault(); });
         on("click", e => {
             // Pointerdown cancellation alone doesn't prevent Chromium's click.
             if (this.click && e.pointerId === this.click.id && this.click.tile.contains(e.target)) {
@@ -65,9 +67,11 @@ module.exports = class StreamLayout {
             if (typeof key === "string" && /^(?:stream:)?(?:guild:\d+:\d+|call:\d+):\d+$/.test(key)) return key;
             const owner = (p?.stream ?? props.stream)?.ownerId;
             if (owner) return owner;
-            if (p?.user) return p.stream || p.type === "STREAM" ? p.user.id : null;
+            if (p?.user && (p.stream || p.type === "STREAM")) return p.user.id;
+            if (p?.type === "CAMERA" || p?.type === "USER") return null;
         }
-        return null;
+        // Some builds expose only the MediaStream, without participant metadata.
+        return video.srcObject;
     }
 
     locate(video) {
@@ -76,9 +80,11 @@ module.exports = class StreamLayout {
         const r = video.getBoundingClientRect();
         let tile = video;
         const viewer = '[class*="videoGrid_"],[class*="videoGridWrapper_"],[class*="callContainer_"],[class*="callWrapper_"],[class*="videoCall_"],[class~="videoGrid"]';
-        for (let el = video.parentElement; el && el !== document.body; el = el.parentElement) {
+        const explicit = video.closest('[class*="tile_" i], [class*="videoTile" i], [data-selenium-video-tile]');
+        if (explicit && explicit.querySelectorAll("video").length === 1) tile = explicit;
+        for (let el = tile.parentElement; el && el !== document.body; el = el.parentElement) {
             const box = el.getBoundingClientRect();
-            if (el.matches(viewer) || box.width > r.width + 24 || box.height > r.height + 24 ||
+            if (el.matches(viewer) || box.width > Math.max(r.width, tile.clientWidth) + 24 || box.height > Math.max(r.height, tile.clientHeight) + 24 ||
                 el.querySelectorAll("video").length > 1) break;
             tile = el;
         }
@@ -86,6 +92,16 @@ module.exports = class StreamLayout {
         if (!parent || parent === document.body) return;
         // Rows can be only one tile high. Prefer the surrounding grid or call.
         let area = parent.closest(viewer);
+        // An unnamed row or wrapper can be exactly the size of the stream.
+        if (!area) {
+            for (let el = parent; el && el !== document.body && el.id !== "app-mount"; el = el.parentElement) {
+                if (el.matches('[class*="base_"],[class*="layers_"]')) break;
+                if (el.querySelectorAll("video").length > 1) {
+                    area = el;
+                    if (el.clientHeight > tile.clientHeight + 24 && el.clientWidth > tile.clientWidth + 24) break;
+                }
+            }
+        }
         if (!area) {
             area = parent;
             while (area.parentElement && area.parentElement !== document.body &&
@@ -102,42 +118,69 @@ module.exports = class StreamLayout {
 
     begin(e) {
         this.click = null;
-        if (this.drag || !e.altKey || e.ctrlKey || e.metaKey || e.button !== 0 ||
-            e.target.closest?.("button,input,textarea,select,a,[role=slider],[role=menu],#stream-light-controls")) return;
+        if (this.drag || e.ctrlKey || e.metaKey || e.button !== 0 ||
+            e.target.closest?.("input,textarea,select,a,[role=slider],[role=menu],[contenteditable=true],#stream-light-controls")) return;
         for (const video of document.querySelectorAll("video")) {
             if (!video.srcObject || !video.clientWidth || !video.clientHeight) continue;
             const owner = this.share(video);
             if (!owner) continue;
             const match = this.locate(video);
-            if (!match || !match.tile.contains(e.target)) continue;
+            if (!match) continue;
             const {tile, area} = match;
             const rect = tile.getBoundingClientRect();
-            if (!rect.width || !rect.height) continue;
-            e.preventDefault();
-            e.stopPropagation();
-            const item = this.moves.get(tile) ?? {tile, dx: 0, dy: 0};
-            Object.assign(item, {video, owner, area});
-            this.moves.delete(tile);
-            this.moves.set(tile, item);
-            let order = 1;
-            for (const other of this.moves.values()) {
-                other.tile.style.setProperty("--stream-layout-order", ++order);
+            if (!rect.width || !rect.height || e.clientX < rect.left || e.clientX > rect.right ||
+                e.clientY < rect.top || e.clientY > rect.bottom) continue;
+            if (!tile.contains(e.target)) {
+                if (!area.contains(e.target) || e.target.closest("[data-stream-layout]") ||
+                    !document.elementsFromPoint(e.clientX,e.clientY).includes(tile)) continue;
             }
-            if (!tile.hasAttribute("data-stream-layout")) {
-                tile.dataset.streamLayout = getComputedStyle(tile).position === "static" ? "relative" : "placed";
-            }
-            tile.dataset.streamLayoutDragging = "";
-            this.drag = {item, id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top};
-            this.click = {id: e.pointerId, tile};
-            tile.setPointerCapture(e.pointerId);
-            this.place(item, rect.left, rect.top);
+            const button = e.target.closest("button,[role=button]");
+            if (button && (button.clientWidth < rect.width * .8 || button.clientHeight < rect.height * .8)) continue;
+            this.drag = {video, owner, tile, area, id:e.pointerId, startX:e.clientX, startY:e.clientY,
+                x:e.clientX - rect.left, y:e.clientY - rect.top};
             return;
         }
+    }
+
+    activate(drag) {
+        const {tile, video, owner, area} = drag;
+        const item = this.moves.get(tile) ?? {tile, dx: 0, dy: 0};
+        Object.assign(item, {video, owner, area});
+        this.moves.delete(tile);
+        this.moves.set(tile, item);
+        let order = 1;
+        for (const other of this.moves.values()) {
+            other.tile.style.setProperty("--stream-layout-order", ++order);
+        }
+        if (!tile.hasAttribute("data-stream-layout")) {
+            tile.dataset.streamLayout = getComputedStyle(tile).position === "static" ? "relative" : "placed";
+        }
+        // Leave room to drag in a viewer with a maximized share.
+        const box = area.getBoundingClientRect();
+        const rect = tile.getBoundingClientRect();
+        if (!tile.hasAttribute("data-stream-layout-fit") &&
+            (rect.width >= box.width - 4 || rect.height >= box.height - 4)) {
+            const scale = .8 * Math.min(1, box.width / rect.width, box.height / rect.height);
+            tile.dataset.streamLayoutFit = "";
+            tile.style.setProperty("--stream-layout-scale", scale);
+            drag.x *= scale;
+            drag.y *= scale;
+        }
+        tile.dataset.streamLayoutDragging = "";
+        drag.item = item;
+        drag.started = true;
+        this.click = {id: drag.id, tile};
+        tile.setPointerCapture(drag.id);
     }
 
     move(e) {
         const drag = this.drag;
         if (!drag || drag.id !== e.pointerId) return;
+        if (!drag.started) {
+            if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+            if (!drag.tile.isConnected || !(e.buttons & 1)) return this.finish();
+            this.activate(drag);
+        }
         e.preventDefault();
         e.stopPropagation();
         this.place(drag.item, e.clientX - drag.x, e.clientY - drag.y);
@@ -167,8 +210,9 @@ module.exports = class StreamLayout {
 
     finish() {
         if (!this.drag) return;
-        const {item: {tile}, id} = this.drag;
+        const {tile, id, started} = this.drag;
         this.drag = null;
+        if (!started) return;
         delete tile.dataset.streamLayoutDragging;
         if (tile.hasPointerCapture(id)) tile.releasePointerCapture(id);
     }
@@ -187,11 +231,13 @@ module.exports = class StreamLayout {
         const {tile} = item;
         if (this.click?.tile === tile) this.click = null;
         delete tile.dataset.streamLayout;
-        for (const key of ["x", "y", "order"]) tile.style.removeProperty("--stream-layout-" + key);
+        delete tile.dataset.streamLayoutFit;
+        for (const key of ["x", "y", "order", "scale"]) tile.style.removeProperty("--stream-layout-" + key);
         this.moves.delete(tile);
     }
 
     reset() {
+        this.finish();
         for (const item of this.moves.values()) this.restore(item);
         this.click = null;
     }

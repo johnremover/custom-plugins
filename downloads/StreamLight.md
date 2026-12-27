@@ -12,4 +12,4 @@
 
 ## Use StreamLight
 
-Hover over a stream and click the sun button or press **Alt+Shift+B**. Click **Turn on** to try the saved settings. For dark scenes, start with gamma at **1.8** and brightness at **105%**. Click **Turn off** to return to the original picture without losing your settings.
+Hover over a stream and click the sun button or press **Alt+Shift+B**. Click **Turn on** to try the saved settings. For dark scenes, start with gamma at **1.8**. Click **Turn off** to return to the original picture without losing your settings.

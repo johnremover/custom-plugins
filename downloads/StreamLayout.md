@@ -12,4 +12,4 @@
 
 ## Use StreamLayout
 
-Hold **Alt** and drag a screen share to move it within the call viewer. Repeat for each stream. Press **Alt+Shift+R** to return all streams to Discord's default positions.
+Click and drag a screen share to move it within the call viewer. Repeat for each stream. Press **Alt+Shift+R** to return all streams to Discord's default positions.
