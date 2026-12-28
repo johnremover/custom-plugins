@@ -1,7 +1,7 @@
 /**
  * @name NotificationVolume
  * @author mytho
- * @version 1.0.0
+ * @version 1.0.1
  * @description Adjust message alerts, ringtones and interface sounds without changing voice or stream volume.
  */
 
@@ -15,11 +15,6 @@ module.exports = class NotificationVolume {
         this.refs = new Set();
         this.running = true;
         this.depth = 0;
-        // NotificationSounds creates a detached Audio synchronously in playAudio,
-        // then assigns its volume asynchronously in the loadeddata callback.
-        BdApi.Patcher.before(NAME, HTMLMediaElement.prototype, "load", audio => {
-            if (this.depth) this.track(audio);
-        });
         this.connect();
         this.timer = setInterval(() => this.connect(), 3000);
     }
@@ -52,11 +47,24 @@ module.exports = class NotificationVolume {
             BdApi.Plugins.get("NotificationSounds")?.instance;
         if (this.custom !== custom) {
             this.unhookCustom?.();
+            this.unhookLoad?.();
+            this.unhookLoad = null;
             this.unhookCustom = null;
             this.custom = custom;
         }
         if (custom?.playAudio && !this.unhookCustom) {
-            this.unhookCustom = this.hook(custom, "playAudio");
+            // Only observe detached audio while NotificationSounds creates an alert.
+            this.unhookLoad = BdApi.Patcher.before(NAME, HTMLMediaElement.prototype, "load", audio => {
+                if (this.depth) this.track(audio);
+            });
+            this.unhookCustom = BdApi.Patcher.instead(NAME, custom, "playAudio", (receiver, args, original) => {
+                this.depth++;
+                try {
+                    return original.apply(receiver, args);
+                } finally {
+                    this.depth--;
+                }
+            });
         }
         if (this.native) return;
         try {
@@ -72,19 +80,19 @@ module.exports = class NotificationVolume {
     }
 
     hook(target, method) {
-        return BdApi.Patcher.instead(NAME, target, method, (sound, args, original) => {
-            this.depth++;
-            try {
-                const result = original(...args);
-                if (method !== "playAudio") {
-                    const attach = audio => this.track(audio ?? sound.audio ?? sound._audio);
-                    if (typeof result?.then === "function") result.then(attach, () => {});
-                    else attach(result);
+        // Discord chains .then() on this result during STREAM_SERVER_UPDATE.
+        // Observe it without replacing the method's receiver or its return value.
+        return BdApi.Patcher.after(NAME, target, method, (sound, args, result) => {
+            const attach = audio => {
+                try {
+                    this.track(audio ?? sound?.audio ?? sound?._audio);
+                } catch (error) {
+                    if (!this.trackFailed) console.warn(NAME, error);
+                    this.trackFailed = true;
                 }
-                return result;
-            } finally {
-                this.depth--;
-            }
+            };
+            if (typeof result?.then === "function") result.then(attach, () => {});
+            else attach(result);
         });
     }
 
@@ -149,7 +157,7 @@ module.exports = class NotificationVolume {
         BdApi.Patcher.unpatchAll(NAME);
         this.update(true);
         this.refs.clear();
-        this.native = this.unhookCustom = this.custom = null;
+        this.native = this.unhookLoad = this.unhookCustom = this.custom = null;
         this.warned = false;
     }
 };
