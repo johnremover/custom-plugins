@@ -2,7 +2,9 @@
 
 # StreamLight
 
-**[Download StreamLight.plugin.js](https://github.com/johnremover/custom-plugins/raw/refs/heads/main/StreamLight.plugin.js)**
+[![Download StreamLight.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLight.plugin.js)
+
+[Save StreamLight.plugin.js](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLight.plugin.js)
 
 ## Install
 

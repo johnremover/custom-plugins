@@ -2,7 +2,9 @@
 
 # StreamName
 
-**[Download StreamName.plugin.js](https://github.com/johnremover/custom-plugins/raw/refs/heads/main/StreamName.plugin.js)**
+[![Download StreamName.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamName.plugin.js)
+
+[Save StreamName.plugin.js](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamName.plugin.js)
 
 ## Install
 

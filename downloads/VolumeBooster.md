@@ -2,7 +2,9 @@
 
 # VolumeBooster
 
-**[Download VolumeBooster.plugin.js](https://github.com/johnremover/custom-plugins/raw/refs/heads/main/VolumeBooster.plugin.js)**
+[![Download VolumeBooster.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/VolumeBooster.plugin.js)
+
+[Save VolumeBooster.plugin.js](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/VolumeBooster.plugin.js)
 
 ## Install
 
