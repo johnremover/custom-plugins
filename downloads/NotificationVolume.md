@@ -1,10 +1,6 @@
 [All plugins](../README.md)
 
-# NotificationVolume
-
-[![Download NotificationVolume.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/NotificationVolume.plugin.js)
-
-[Save NotificationVolume.plugin.js](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/NotificationVolume.plugin.js)
+# NotificationVolume &nbsp; [![Download NotificationVolume.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/NotificationVolume.plugin.js)
 
 ## Install
 

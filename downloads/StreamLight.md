@@ -1,10 +1,6 @@
 [All plugins](../README.md)
 
-# StreamLight
-
-[![Download StreamLight.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLight.plugin.js)
-
-[Save StreamLight.plugin.js](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLight.plugin.js)
+# StreamLight &nbsp; [![Download StreamLight.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLight.plugin.js)
 
 ## Install
 

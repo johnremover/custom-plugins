@@ -1,10 +1,6 @@
 [All plugins](../README.md)
 
-# StreamLayout
-
-[![Download StreamLayout.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLayout.plugin.js)
-
-[Save StreamLayout.plugin.js](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLayout.plugin.js)
+# StreamLayout &nbsp; [![Download StreamLayout.plugin.js](../assets/download.svg)](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLayout.plugin.js)
 
 ## Install
 
