@@ -1,6 +1,6 @@
 [All plugins](../README.md)
 
-# [VolumeBooster](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/VolumeBooster.plugin.js)
+# [VolumeBooster](https://github.com/johnremover/custom-plugins/releases/latest/download/VolumeBooster.plugin.js)
 
 ## Install
 

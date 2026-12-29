@@ -1,6 +1,6 @@
 [All plugins](../README.md)
 
-# [StreamName](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamName.plugin.js)
+# [StreamName](https://github.com/johnremover/custom-plugins/releases/latest/download/StreamName.plugin.js)
 
 ## Install
 

@@ -1,6 +1,6 @@
 [All plugins](../README.md)
 
-# [StreamLayout](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/StreamLayout.plugin.js)
+# [StreamLayout](https://github.com/johnremover/custom-plugins/releases/latest/download/StreamLayout.plugin.js)
 
 ## Install
 

@@ -1,15 +1,19 @@
 ﻿/**
  * @name StreamLight
  * @author mytho
- * @version 1.2.1
- * @description Hover over a live video and click the sun or press Alt+Shift+B to adjust gamma locally.
+ * @version 1.3.2
+ * @description Hover over a live video and click the sun or press Alt+Shift+B to adjust gamma locally. Remembers lighting for each streamer.
  */
 module.exports = class StreamLight {
     start() {
         this.api = new BdApi("StreamLight");
         const saved = this.api.Data.load("levels");
-        this.levels = {gamma: this.limit(saved?.gamma, 1, 4, 1.8)};
-        this.defaults = {...this.levels};
+        this.defaults = {gamma: this.limit(saved?.gamma, 1, 4, 1.8)};
+        this.levels = {...this.defaults};
+        this.people = this.readPeople(this.api.Data.load("people"));
+        this.session = new Map();
+        this.streams = BdApi.Webpack?.getStore?.("ApplicationStreamingStore");
+        this.videoStreams = BdApi.Webpack?.getStore?.("VideoStreamStore");
         this.active = new Map();
         this.events = new AbortController();
         const on = (event, fn) => document.addEventListener(event, fn, {capture:true, signal:this.events.signal});
@@ -46,7 +50,10 @@ module.exports = class StreamLight {
         this.panel = find("section");
         this.toggle = find(".toggle");
         this.sun.onclick = () => this.open(this.panel.inert);
-        this.toggle.onclick = () => this.enable(!this.active.has(this.video));
+        this.toggle.onclick = () => {
+            this.enable(!this.active.has(this.video));
+            this.api.Data.save("people",this.people);
+        };
         find(".reset").onclick = () => {
             this.levels = {gamma:1};
             this.enable(false);
@@ -70,6 +77,8 @@ module.exports = class StreamLight {
                 this.root.hidden = true;
             }
         });
+        // Reapply as soon as Discord attaches a replacement video.
+        on("loadedmetadata", () => this.tick());
         on("keydown", e => {
             if (e.key === "Escape" && !this.panel.inert) {
                 this.open(false);
@@ -83,19 +92,20 @@ module.exports = class StreamLight {
                 }
             }
         });
-        this.timer = setInterval(() => {
-            for (const [video,state] of this.active)
-                if (video.srcObject !== state.source || !this.eligible(video)) this.restore(video);
-            if (!this.root.hidden) {
-                if (this.video.srcObject !== this.source || !this.eligible(this.video)) {
-                    this.open(false);
-                    this.root.hidden = true;
-                } else this.position();
-            }
-        }, 300);
+        this.timer = setInterval(() => this.tick(), 300);
+        this.tick();
     }
     limit(n,min,max,fallback) {
         return Number.isFinite(n) ? Math.min(max,Math.max(min,n)) : fallback;
+    }
+    readPeople(saved) {
+        const people = {};
+        if (!saved || typeof saved !== "object") return people;
+        for (const [id, pref] of Object.entries(saved)) {
+            if (!id || !pref || typeof pref !== "object") continue;
+            people[id] = {gamma: this.limit(pref.gamma, 1, 4, this.defaults.gamma), enabled: !!pref.enabled};
+        }
+        return people;
     }
     eligible(video) {
         if (!video.isConnected || !video.srcObject || video === document.pictureInPictureElement) return false;
@@ -118,11 +128,54 @@ module.exports = class StreamLight {
             return false;
         });
     }
+    identify(video) {
+        // Discord creates its video elements outside React, so start from the nearest React ancestor.
+        let fiber = null;
+        for (let el = video; el && !fiber; el = el.parentElement)
+            fiber = BdApi.ReactUtils?.getInternalInstance?.(el)
+                ?? el[Object.keys(el).find(k => k.startsWith("__reactFiber$"))];
+        let streamId = null;
+        for (let i=0; fiber && i<45; i++,fiber=fiber.return) {
+            const props = fiber.memoizedProps;
+            if (!props || typeof props !== "object") continue;
+            streamId ??= props.streamId ?? null;
+            const p = props.participant ?? props.videoParticipant;
+            const stream = p?.stream ?? props.stream;
+            const key = props.streamKey ?? stream?.streamKey ?? p?.streamKey ?? p?.id;
+            const match = typeof key==="string" && key.match(/^(?:stream:)?(?:guild:\d+:\d+|call:\d+):(\d+)$/);
+            const context = typeof props.videoSpinnerContext==="string" ? props.videoSpinnerContext : "";
+            const isStream = p && (p.stream || p.type===0 || p.type==="STREAM");
+            const owner = stream?.ownerId ?? match?.[1] ?? (isStream ? p.user?.id : null)
+                ?? (context.endsWith("_stream") && context!=="replay_video_stream" ? props.userId : null);
+            if (owner) return {owner:String(owner), streamId};
+            // Discord numbers participant types: 0 is a stream and 2 is a user's camera.
+            if (context || (p?.user && !isStream)) return {owner:null, streamId};
+        }
+        if (streamId != null) {
+            for (const stream of this.streams?.getAllActiveStreams?.() ?? [])
+                if (this.videoStreams?.getStreamId?.(stream.ownerId, stream.guildId, "stream") === streamId)
+                    return {owner:String(stream.ownerId), streamId};
+        }
+        return {owner:null, streamId};
+    }
+    key(video) {
+        const {owner, streamId} = this.identify(video);
+        if (owner) return owner;
+        const source = video.srcObject;
+        const id = streamId ?? source?.getVideoTracks?.()[0]?.id ?? source?.id;
+        return id != null ? "session:"+id : "session:";
+    }
+    pref(key) {
+        return (key.startsWith("session:") ? this.session.get(key) : this.people[key]) ?? null;
+    }
     show(video) {
         if (this.video!==video || this.root.hidden) {
             this.video = video;
             this.source = video.srcObject;
-            this.levels = {...(this.active.get(video)?.levels || this.defaults)};
+            this.current = this.key(video);
+            const saved = this.pref(this.current);
+            if (saved?.enabled && !this.active.has(video)) this.paint(video, saved.gamma, this.current);
+            this.levels = {gamma: saved?.gamma ?? this.defaults.gamma};
             this.refresh();
         }
         this.root.hidden = false;
@@ -146,9 +199,15 @@ module.exports = class StreamLight {
         this.sun.setAttribute("aria-expanded",String(value));
         if (this.video) this.position();
     }
+    remember(enabled) {
+        const pref = {gamma: this.levels.gamma, enabled: !!enabled};
+        if (this.current.startsWith("session:")) this.session.set(this.current, pref);
+        else this.people[this.current] = pref;
+    }
     save() {
         this.defaults = {...this.levels};
         this.api.Data.save("levels",this.defaults);
+        this.api.Data.save("people",this.people);
     }
     refresh() {
         const enabled = this.active.has(this.video);
@@ -159,29 +218,33 @@ module.exports = class StreamLight {
         this.slider.value = this.levels.gamma;
         this.slider.nextElementSibling.value = this.levels.gamma.toFixed(2);
     }
+    paint(video, gamma, key) {
+        let state = this.active.get(video);
+        if (!state) {
+            const id = "stream-light-"+crypto.randomUUID();
+            const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+            svg.style.cssText = "position:fixed;width:0;height:0;pointer-events:none";
+            svg.innerHTML = `<defs><filter id="${id}" color-interpolation-filters="sRGB">
+              <feComponentTransfer><feFuncR type="gamma"/><feFuncG type="gamma"/><feFuncB type="gamma"/></feComponentTransfer>
+            </filter></defs>`;
+            document.body.append(svg);
+            const base = getComputedStyle(video).filter;
+            state = {svg,id,base:base==="none"?"":base,source:video.srcObject,
+                filter:video.style.filter,priority:video.style.getPropertyPriority("filter")};
+            this.active.set(video,state);
+        }
+        state.levels = {gamma};
+        state.key = key;
+        for (const fn of state.svg.querySelector("feComponentTransfer").children)
+            fn.setAttribute("exponent",String(1/gamma));
+        video.style.setProperty("filter",`${state.base} url("#${state.id}")`,"important");
+    }
     enable(value) {
+        this.remember(value);
         const video = this.video;
         if (!value) this.restore(video);
-        else {
-            let state = this.active.get(video);
-            if (!state) {
-                const id = "stream-light-"+crypto.randomUUID();
-                const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
-                svg.style.cssText = "position:fixed;width:0;height:0;pointer-events:none";
-                svg.innerHTML = `<defs><filter id="${id}" color-interpolation-filters="sRGB">
-                  <feComponentTransfer><feFuncR type="gamma"/><feFuncG type="gamma"/><feFuncB type="gamma"/></feComponentTransfer>
-                </filter></defs>`;
-                document.body.append(svg);
-                const base = getComputedStyle(video).filter;
-                state = {svg,id,base:base==="none"?"":base,source:video.srcObject,
-                    filter:video.style.filter,priority:video.style.getPropertyPriority("filter")};
-                this.active.set(video,state);
-            }
-            state.levels = {...this.levels};
-            for (const fn of state.svg.querySelector("feComponentTransfer").children)
-                fn.setAttribute("exponent",String(1/this.levels.gamma));
-            video.style.setProperty("filter",`${state.base} url("#${state.id}")`,"important");
-        }
+        else if (this.eligible(video)) this.paint(video, this.levels.gamma, this.current);
+        this.sync();
         this.refresh();
     }
     restore(video) {
@@ -190,6 +253,30 @@ module.exports = class StreamLight {
         if (video.style.filter.includes(state.id)) video.style.setProperty("filter",state.filter,state.priority);
         state.svg.remove();
         this.active.delete(video);
+    }
+    tick() {
+        this.sync();
+        if (!this.root.hidden) {
+            if (this.video.srcObject !== this.source || !this.eligible(this.video)) {
+                this.open(false);
+                this.root.hidden = true;
+            } else {
+                this.position();
+                if (this.toggle.getAttribute("aria-pressed") !== String(this.active.has(this.video))) this.refresh();
+            }
+        }
+    }
+    sync() {
+        for (const [video,state] of this.active)
+            if (video.srcObject !== state.source || !this.eligible(video)) this.restore(video);
+        for (const video of this.videos()) {
+            const key = this.key(video);
+            const pref = this.pref(key);
+            const state = this.active.get(video);
+            if (!pref?.enabled) { this.restore(video); continue; }
+            if (state && state.key === key && state.levels.gamma === pref.gamma && video.style.filter.includes(state.id)) continue;
+            this.paint(video, pref.gamma, key);
+        }
     }
     stop() {
         clearInterval(this.timer);
@@ -201,3 +288,83 @@ module.exports = class StreamLight {
     }
 };
 
+// BEGIN AUTO-UPDATER (generated from tools/updater.js by tools/sync-updater.js)
+(() => {
+    const NAME = "StreamLight";
+    const SOURCE = `https://raw.githubusercontent.com/johnremover/custom-plugins/main/${NAME}.plugin.js`;
+    const MINUTE = 60 * 1000;
+    const proto = module.exports.prototype;
+    const {start, stop} = proto;
+    let timer = null;
+    let run = 0;
+
+    const field = (text, tag) => {
+        const header = String(text).replace(/^\uFEFF/, "").match(/^\/\*\*[\s\S]*?\*\//)?.[0] ?? "";
+        return header.match(new RegExp(`^[ \\t]*\\*[ \\t]*@${tag}[ \\t]+(\\S+)[ \\t]*\\r?$`, "m"))?.[1];
+    };
+    const parse = version => /^\d+\.\d+\.\d+$/.test(version ?? "") ? version.split(".").map(Number) : null;
+    const newer = (a, b) => {
+        const x = parse(a), y = parse(b);
+        if (!x || !y) return false;
+        const i = x.findIndex((n, k) => n !== y[k]);
+        return i >= 0 && x[i] > y[i];
+    };
+    // Reloading during a call would drop boosted volume and custom layouts.
+    const inCall = () => {
+        try { return !!BdApi.Webpack?.getStore?.("SelectedChannelStore")?.getVoiceChannelId?.(); }
+        catch { return false; }
+    };
+
+    function schedule(id, delay) {
+        clearTimeout(timer);
+        timer = setTimeout(() => check(id), delay);
+    }
+
+    async function check(id) {
+        let delay = 240 * MINUTE;
+        try {
+            if (inCall()) { delay = 5 * MINUTE; return; }
+            const response = await BdApi.Net.fetch(SOURCE);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const text = (await response.text()).replace(/^\uFEFF/, "");
+            if (id !== run) return;
+            if (field(text, "name") !== NAME) throw new Error("Downloaded file is not this plugin");
+            const version = field(text, "version");
+            const filename = BdApi.Plugins.get(NAME)?.filename;
+            if (!filename) return;
+            const fs = require("fs"), path = require("path");
+            const file = path.join(BdApi.Plugins.folder, filename);
+            const current = fs.readFileSync(file, "utf8");
+            if (field(current, "name") !== NAME || !newer(version, field(current, "version"))) return;
+            // Compile without running, so a truncated download never replaces a working plugin.
+            if (!text.includes("module.exports")) throw new Error("Downloaded file has no exports");
+            new Function("require", "module", "exports", "__filename", "__dirname", text);
+            if (inCall()) { delay = 5 * MINUTE; return; }
+            // BetterDiscord watches this folder and reloads the plugin after the write.
+            fs.writeFileSync(file, text);
+            BdApi.UI?.showToast?.(`${NAME} updated to ${version}`, {type: "success"});
+        } catch (error) {
+            console.warn(`[${NAME}] Update check failed:`, error);
+        } finally {
+            if (id === run) schedule(id, delay);
+        }
+    }
+
+    function halt() {
+        run++;
+        clearTimeout(timer);
+        timer = null;
+    }
+
+    proto.start = function (...args) {
+        halt();
+        if (BdApi.Net?.fetch && BdApi.Plugins?.folder) schedule(run, 5000);
+        try { return start.apply(this, args); }
+        catch (error) { halt(); throw error; }
+    };
+    proto.stop = function (...args) {
+        halt();
+        return stop.apply(this, args);
+    };
+})();
+// END AUTO-UPDATER

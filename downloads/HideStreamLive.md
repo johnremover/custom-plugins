@@ -1,6 +1,6 @@
 [All plugins](../README.md)
 
-# [HideStreamLive](https://github.com/johnremover/custom-plugins/releases/download/plugins-1/HideStreamLive.plugin.js)
+# [HideStreamLive](https://github.com/johnremover/custom-plugins/releases/latest/download/HideStreamLive.plugin.js)
 
 ## Install
 
