@@ -1,8 +1,8 @@
 ﻿/**
  * @name StreamLight
  * @author mytho
- * @version 1.3.2
- * @description Hover over a live video and click the sun or press Alt+Shift+B to adjust gamma locally. Remembers lighting for each streamer.
+ * @version 1.4.0
+ * @description Hover over a live video and click the sun to toggle gamma lighting, or press Alt+Shift+B to adjust it. Remembers lighting for each streamer.
  */
 module.exports = class StreamLight {
     start() {
@@ -21,7 +21,7 @@ module.exports = class StreamLight {
         this.root.id = "stream-light-controls";
         this.root.hidden = true;
         this.root.innerHTML = `
-          <button class="sun" title="Stream lighting (Alt+Shift+B)" aria-label="Stream lighting" aria-expanded="false">
+          <button class="sun" title="Turn on stream lighting (Alt+Shift+B to adjust)" aria-label="Turn on stream lighting" aria-pressed="false">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
               <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>
             </svg>
@@ -29,7 +29,6 @@ module.exports = class StreamLight {
           <section inert>
             <input type="range" min="1" max="4" step=".05" name="gamma" aria-label="Gamma">
             <output></output>
-            <button class="toggle"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v10 M6 5a9 9 0 1 0 12 0"/></svg></button>
             <button class="reset" title="Reset gamma" aria-label="Reset gamma"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6 M3 10a9 9 0 1 1 2 8"/></svg></button>
           </section>`;
         this.api.DOM.addStyle(`
@@ -37,22 +36,22 @@ module.exports = class StreamLight {
           #stream-light-controls:not([hidden]) {display:flex;align-items:center}
           #stream-light-controls button {display:grid;place-items:center;color:inherit;background:none;border:none;padding:0;border-radius:50%;cursor:pointer;width:26px;height:26px;flex:none}
           #stream-light-controls .sun {width:34px;height:34px;background:#ffffff0d}
-          #stream-light-controls .sun.on,#stream-light-controls .toggle[aria-pressed="true"] {color:#ffcf75}
+          #stream-light-controls .sun.on {color:#ffcf75}
           #stream-light-controls button:hover {background:#494b55}
           #stream-light-controls section {display:flex;align-items:center;gap:5px;width:0;overflow:hidden;transition:width .18s ease-out}
           #stream-light-controls .sun[aria-expanded="true"] + section {width:var(--rail)}
-          #stream-light-controls input {flex:none;width:calc(var(--rail) - 114px);accent-color:#ffbf55;cursor:pointer;margin:0 3px 0 5px;padding:0}
+          #stream-light-controls input {flex:none;width:calc(var(--rail) - 83px);accent-color:#ffbf55;cursor:pointer;margin:0 3px 0 5px;padding:0}
           #stream-light-controls output {flex:none;width:33px;text-align:center;color:#ffcf75;font-variant-numeric:tabular-nums}
           @media (prefers-reduced-motion:reduce) {#stream-light-controls section {transition:none}}
         `);
         const find = s => this.root.querySelector(s);
         this.sun = find(".sun");
         this.panel = find("section");
-        this.toggle = find(".toggle");
-        this.sun.onclick = () => this.open(this.panel.inert);
-        this.toggle.onclick = () => {
-            this.enable(!this.active.has(this.video));
+        this.sun.onclick = () => {
+            const on = !this.active.has(this.video);
+            this.enable(on);
             this.api.Data.save("people",this.people);
+            this.open(on);
         };
         find(".reset").onclick = () => {
             this.levels = {gamma:1};
@@ -212,9 +211,9 @@ module.exports = class StreamLight {
     refresh() {
         const enabled = this.active.has(this.video);
         this.sun.classList.toggle("on",enabled);
-        this.toggle.title = enabled ? "Turn off" : "Turn on";
-        this.toggle.setAttribute("aria-label",this.toggle.title);
-        this.toggle.setAttribute("aria-pressed",String(enabled));
+        this.sun.title = enabled ? "Turn off stream lighting (Alt+Shift+B to adjust)" : "Turn on stream lighting (Alt+Shift+B to adjust)";
+        this.sun.setAttribute("aria-label",enabled ? "Turn off stream lighting" : "Turn on stream lighting");
+        this.sun.setAttribute("aria-pressed",String(enabled));
         this.slider.value = this.levels.gamma;
         this.slider.nextElementSibling.value = this.levels.gamma.toFixed(2);
     }
@@ -262,7 +261,7 @@ module.exports = class StreamLight {
                 this.root.hidden = true;
             } else {
                 this.position();
-                if (this.toggle.getAttribute("aria-pressed") !== String(this.active.has(this.video))) this.refresh();
+                if (this.sun.getAttribute("aria-pressed") !== String(this.active.has(this.video))) this.refresh();
             }
         }
     }

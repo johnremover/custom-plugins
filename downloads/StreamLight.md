@@ -10,4 +10,4 @@
 
 ## Use StreamLight
 
-Hover over a stream and click the sun button or press **Alt+Shift+B**. Click **Turn on** to try the saved settings. For dark scenes, start with gamma at **1.8**. Click **Turn off** to return to the original picture without losing your settings. StreamLight keeps that lighting applied after you click into a stream, and remembers on/off and gamma for each streamer.
+Hover over a stream and click the sun button to turn lighting on or off. Press **Alt+Shift+B** to open the gamma slider. For dark scenes, start with gamma at **1.8**. Turning lighting off returns to the original picture without losing your settings. StreamLight keeps that lighting applied after you click into a stream, and remembers on/off and gamma for each streamer.
