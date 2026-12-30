@@ -13,7 +13,7 @@ Plugins update themselves automatically while they are enabled. If you installed
 
 ### [StreamLight](https://github.com/johnremover/custom-plugins/releases/latest/download/StreamLight.plugin.js)
 
-Brighten dark streams without changing what anyone else sees. Adjust gamma to bring out shadow detail. Click the sun button to turn lighting on or off, and press **Alt+Shift+B** to adjust gamma. Lighting is remembered for each streamer.
+Brighten dark streams without changing what anyone else sees. Adjust gamma to bring out shadow detail. Click the sun button to turn lighting on or off and adjust gamma. Lighting is remembered for each streamer.
 
 ### [StreamName](https://github.com/johnremover/custom-plugins/releases/latest/download/StreamName.plugin.js)
 

@@ -1,8 +1,8 @@
 ﻿/**
  * @name StreamLight
  * @author mytho
- * @version 1.4.0
- * @description Hover over a live video and click the sun to toggle gamma lighting, or press Alt+Shift+B to adjust it. Remembers lighting for each streamer.
+ * @version 1.4.1
+ * @description Hover over a live video and click the sun to toggle gamma lighting and adjust it. Remembers lighting for each streamer.
  */
 module.exports = class StreamLight {
     start() {
@@ -21,7 +21,7 @@ module.exports = class StreamLight {
         this.root.id = "stream-light-controls";
         this.root.hidden = true;
         this.root.innerHTML = `
-          <button class="sun" title="Turn on stream lighting (Alt+Shift+B to adjust)" aria-label="Turn on stream lighting" aria-pressed="false">
+          <button class="sun" title="Turn on stream lighting" aria-label="Turn on stream lighting" aria-pressed="false">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
               <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>
             </svg>
@@ -82,13 +82,6 @@ module.exports = class StreamLight {
             if (e.key === "Escape" && !this.panel.inert) {
                 this.open(false);
                 e.stopPropagation();
-            } else if (e.altKey && e.shiftKey && e.code === "KeyB" && !e.repeat) {
-                const video = !this.root.hidden && this.eligible(this.video) ? this.video : this.videos()[0];
-                if (video) {
-                    e.preventDefault();
-                    this.show(video);
-                    this.open(this.panel.inert);
-                }
             }
         });
         this.timer = setInterval(() => this.tick(), 300);
@@ -211,7 +204,7 @@ module.exports = class StreamLight {
     refresh() {
         const enabled = this.active.has(this.video);
         this.sun.classList.toggle("on",enabled);
-        this.sun.title = enabled ? "Turn off stream lighting (Alt+Shift+B to adjust)" : "Turn on stream lighting (Alt+Shift+B to adjust)";
+        this.sun.title = enabled ? "Turn off stream lighting" : "Turn on stream lighting";
         this.sun.setAttribute("aria-label",enabled ? "Turn off stream lighting" : "Turn on stream lighting");
         this.sun.setAttribute("aria-pressed",String(enabled));
         this.slider.value = this.levels.gamma;
